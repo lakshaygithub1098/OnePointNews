@@ -47,7 +47,7 @@ const NewsCarousel = () => {
 
   // ✅ Updated API endpoint here
   useEffect(() => {
-    fetch("https://onepointnews-server.onrender.com/api/news")
+    fetch("https://onepointnews-server-ie7h.onrender.com/api/news")
       .then((res) => res.json())
       .then((data) => {
         setCarouselItems(data.carousel || []);
@@ -57,7 +57,7 @@ const NewsCarousel = () => {
 
   // ✅ Updated view endpoint here
   const handleView = (postId) => {
-    fetch(`https://onepointnews-server.onrender.com/api/interactions/view/${postId}`, {
+    fetch(`https://onepointnews-server-ie7h.onrender.com/api/interactions/view/${postId}`, {
       method: "POST",
     }).catch(() => {});
   };

@@ -12,7 +12,7 @@ const NewsFeed = ({ selectedCategory }) => {
   useEffect(() => {
     if (!selectedCategory) return;
 
-    fetch(`https://onepointnews-server.onrender.com/api/news/${selectedCategory}`)
+    fetch(`https://onepointnews-server-ie7h.onrender.com/api/news/${selectedCategory}`)
       .then((res) => res.json())
       .then((data) => {
         const posts = data.feed || [];
