@@ -1,7 +1,8 @@
 import express from "express";
-import { getNews } from "../controllers/newsController.js";
+import { getNews, getPublisher } from "../controllers/newsController.js";
 
 const router = express.Router();
+router.get("/publishers/:domain", getPublisher);
 
 // Add this route to handle category
 router.get("/:category", getNews);
