@@ -34,15 +34,15 @@ export const isPublisherDomain = domain =>
   typeof domain === 'string' && domain.length <= 150 &&
   /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain);
 
-export function cachedHeadlines(channels) {
+export function cachedHeadlines(channels = null) {
   const recent = [...cache.values()]
     .filter(entry => entry.expires > Date.now())
     .flatMap(entry => entry.result.feed);
-  for (const domain of channels) {
+  for (const domain of channels || publisherCache.keys()) {
     const cached = publisherCache.get(domain);
     if (cached?.expires > Date.now()) recent.push(...cached.feed);
   }
-  return [...new Map(recent.filter(article => channels.has(article.channel))
+  return [...new Map(recent.filter(article => !channels || channels.has(article.channel))
     .map(article => [article._id, article])).values()]
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
 }

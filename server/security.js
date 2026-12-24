@@ -6,6 +6,10 @@ import { rateLimit } from 'express-rate-limit';
 export const User = mongoose.model('User', new mongoose.Schema({
   name: { type: String, required: true, maxlength: 60 },
   handle: { type: String, unique: true, required: true },
+  bio: { type: String, maxlength: 160 }, location: { type: String, maxlength: 80 },
+  website: String, avatarVersion: String, bannerVersion: String,
+  avatarBytes: { type: Buffer, select: false }, bannerBytes: { type: Buffer, select: false },
+  notificationsRead: mongoose.Schema.Types.ObjectId,
   email: { type: String, unique: true, required: true, select: false },
   password: { type: String, required: true, select: false },
 }, { timestamps: true }));
@@ -16,7 +20,9 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const cookieName = 'opn_session';
 const cookieOptions = { httpOnly: true, secure: Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' };
 const tokenFrom = req => req.headers.cookie?.split(';').map(v => v.trim()).find(v => v.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
-export const publicUser = user => ({ id: String(user._id), name: user.name, handle: user.handle });
+export const publicUser = user => ({ id: String(user._id), name: user.name, handle: user.handle,
+  bio: user.bio || '', location: user.location || '', website: user.website || '',
+  avatarVersion: user.avatarVersion, bannerVersion: user.bannerVersion, joined: user.createdAt });
 export async function requireUser(req, res, next) {
   const token = tokenFrom(req);
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return res.status(401).json({ error: 'Please sign in.' });
