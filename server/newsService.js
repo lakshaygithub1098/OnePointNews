@@ -29,6 +29,50 @@ export const providers = [
   } },
 ];
 const cache = new Map();
+const publisherCache = new Map();
+export const isPublisherDomain = domain =>
+  typeof domain === 'string' && domain.length <= 150 &&
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain);
+
+export function cachedHeadlines(channels) {
+  const recent = [...cache.values()]
+    .filter(entry => entry.expires > Date.now())
+    .flatMap(entry => entry.result.feed);
+  for (const domain of channels) {
+    const cached = publisherCache.get(domain);
+    if (cached?.expires > Date.now()) recent.push(...cached.feed);
+  }
+  return [...new Map(recent.filter(article => channels.has(article.channel))
+    .map(article => [article._id, article])).values()]
+    .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
+}
+
+export async function publisherNews(domain) {
+  await aggregate();
+  const cached = publisherCache.get(domain);
+  let dedicated = cached?.feed || [];
+  if (process.env.NEWSAPI_KEY && domain !== 'theguardian.com' && !(cached?.expires > Date.now())) {
+    try {
+      const data = await get('https://newsapi.org/v2/everything', {
+        apiKey: process.env.NEWSAPI_KEY,
+        domains: domain,
+        sortBy: 'publishedAt',
+        pageSize: 30,
+      });
+      dedicated = data.articles.map(a => normalize({
+        title: a.title, url: a.url, img: a.urlToImage,
+        description: a.description, time: a.publishedAt, source: a.source.name,
+      })).filter(a => a?.channel === domain);
+    } catch {
+      // Keep the latest available headlines if the publisher query fails.
+    }
+    publisherCache.delete(domain);
+    if (publisherCache.size >= 100) publisherCache.delete(publisherCache.keys().next().value);
+    publisherCache.set(domain, { feed: dedicated, expires: Date.now() + 300000 });
+  }
+  return cachedHeadlines(new Set([domain])).slice(0, 50);
+}
+
 export async function aggregate(category = 'all') {
   if (cache.get(category)?.expires > Date.now()) return cache.get(category).result;
   const active = providers.filter(p => process.env[p.key]);

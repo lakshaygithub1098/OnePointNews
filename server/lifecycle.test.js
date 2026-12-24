@@ -14,6 +14,12 @@ test('accounts, session revocation, people follows and following posts', { timeo
     const { app } = await import('./index.js');
     const { User } = await import('./security.js');
     const { Follow } = await import('./social.js');
+    const { providers } = await import('./newsService.js');
+    process.env.GUARDIAN_API_KEY = 'test-key';
+    providers[0].fetch = async () => [
+      { title: 'Guardian update', url: 'https://www.theguardian.com/world/update', source: 'The Guardian', time: '2026-12-24T12:00:00Z' },
+      { title: 'Another publisher', url: 'https://example.com/article', source: 'Example', time: '2026-12-24T13:00:00Z' },
+    ];
     await Promise.all([User.init(), Follow.init()]);
     server = app.listen(0); await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}/api`;
@@ -34,6 +40,20 @@ test('accounts, session revocation, people follows and following posts', { timeo
     await call('/social/follow', follow, alice.cookie);
     assert.equal((await call('/social/discover', null, alice.cookie)).data.follows.length, 1);
     assert.equal((await call('/social/posts?following=true', null, alice.cookie)).data.posts.length, 1);
+    const person = await call('/social/people/bob', null, alice.cookie);
+    assert.equal(person.data.profile.id, bob.data.user.id);
+    assert.equal(person.data.followers, 1);
+    assert.deepEqual(person.data.posts.map(post => post.text), ['A community update']);
+    assert.equal((await call('/social/people/missing', null, alice.cookie)).status, 404);
+    const channel = { kind: 'channel', target: 'theguardian.com', following: true };
+    assert.equal((await call('/social/follow', channel, alice.cookie)).data.following, true);
+    const publisher = await call('/news/publishers/theguardian.com', null, alice.cookie);
+    assert.equal(publisher.data.profile.name, 'The Guardian');
+    assert.equal(publisher.data.followers, 1);
+    assert.deepEqual(publisher.data.feed.map(article => article.title), ['Guardian update']);
+    assert.deepEqual((await call('/news/all?following=true', null, alice.cookie)).data.feed.map(article => article.title), ['Guardian update']);
+    await call('/social/follow', { ...channel, following: false }, alice.cookie);
+    assert.equal((await call('/news/all?following=true', null, alice.cookie)).data.feed.length, 0);
     await call('/social/follow', { ...follow, following: false }, alice.cookie);
     assert.equal((await call('/social/posts?following=true', null, alice.cookie)).data.posts.length, 0);
     await call('/auth/logout', {}, alice.cookie);
