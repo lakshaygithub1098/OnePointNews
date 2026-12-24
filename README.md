@@ -1,136 +1,24 @@
-# One Point News
+# ONE POINT NEWS
 
-A news aggregator that pulls headlines from The Guardian's Content API and presents them in a single scrollable feed with a featured carousel, category filtering, and a light/dark theme.
+React and Express news community with MongoDB accounts, cookie sessions, people and publisher follows, member posts, a Following feed, and Grok news research chat.
 
-Built as a two-part app: a React + Vite client and an Express + MongoDB server.
+The authentication and social features require server configuration before deployment. This branch includes no credentials. Configure MongoDB, the frontend origin, and provider keys in the hosting dashboard before promoting it to the live branch.
 
-## Features
+## Run locally
 
-- **Featured carousel** — top 5 stories in an auto-advancing slider (keen-slider, 10s interval) with manual prev/next controls
-- **News feed** — card-based list of the latest 10 articles with thumbnail, source, publish time, and summary
-- **Category filtering** — sidebar and header navigation route to `/:category`, which re-fetches the feed for that section
-- **Light/dark theme** — CSS custom properties toggled on `<html>`, persisted to `localStorage`
-- **Interactions** — like and view counts, with likes persisted per-visitor in `localStorage`
+1. Install dependencies with `npm install` in both `server` and `client`.
+2. Copy `server/.env.example` to `server/.env`. Set `MONGO_URI` to your MongoDB connection string. Add news provider keys and `XAI_API_KEY` for the integrations you want enabled.
+3. Run `npm run dev` in `server`, then `npm run dev` in `client`.
+4. Open `http://localhost:5173` and create an account. Passwords require at least 12 characters, with a maximum of 72 UTF-8 bytes.
 
-## Tech stack
+News adapters support Guardian, NewsAPI, and GNews. Configure any combination. Requests run concurrently, results are cached for five minutes, and articles are deduplicated by canonical URL and title. Provider status appears alongside the feed. Add more adapters in `server/newsService.js`. Following publishers filters the currently fetched articles, so publishers absent from the current provider results will have no stories shown. Category coverage varies by provider.
 
-| Layer | Tools |
-| --- | --- |
-| Client | React 19, Vite 7, Tailwind CSS 4, React Router 7, keen-slider, lucide-react |
-| Server | Node.js, Express 5, Mongoose 8, Axios |
-| Data | MongoDB (interaction counts), The Guardian Content API (articles) |
+Grok uses the Responses API with web search. The model and API base URL are configurable. Answers include source links when returned by the API. Chat context is retained for the current open chat, with the latest 11 messages sent per request. Chat is not stored in the database.
 
-## Project structure
+## Checks and deployment
 
-```
-OnePointNews/
-├── client/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── Header.jsx          # sticky nav + theme toggle
-│   │   │   ├── sidebar.jsx         # category links + search input
-│   │   │   ├── newscarousel.jsx    # featured slider
-│   │   │   ├── NewsFeed.jsx        # article cards
-│   │   │   └── ThemeProvider.jsx   # theme context
-│   │   ├── App.jsx                 # routes + layout
-│   │   └── index.css               # Tailwind import + theme tokens
-│   └── vite.config.js
-└── server/
-    ├── controllers/                # news + interaction handlers
-    ├── models/Interaction.js       # { postId, likes, views }
-    ├── routes/                     # /api/news, /api/interactions
-    └── index.js                    # app entry
-```
+Run `npm test` in `server` and `npm run lint` and `npm run build` in `client`. API tests cover anonymous access, origin checks, signup validation, normalization, and an account and follow lifecycle using an isolated MongoDB instance. The test dependency may download a MongoDB binary on first use. Live provider and Grok checks require credentials.
 
-## Getting started
+In production, use HTTPS, set `NODE_ENV=production`, and set `CLIENT_ORIGIN` to the exact frontend origin. Serve the client and `/api` under the same origin with a reverse proxy. Vite supplies the local development proxy only. MongoDB must allow index creation for unique account/follow indexes and session expiration. Sessions expire after seven days and are revoked on logout. Passwords are bcrypt hashed and session cookies are HttpOnly. Email verification and password recovery are not implemented.
 
-### Prerequisites
-
-- Node.js 18+
-- A MongoDB connection string (Atlas or local)
-- A [Guardian Content API key](https://open-platform.theguardian.com/access/) (free for non-commercial use)
-
-### Server
-
-```bash
-cd server
-npm install
-```
-
-Create `server/.env`:
-
-```
-PORT=5000
-MONGO_URI=your_mongodb_connection_string
-NEWS_API_KEY=your_guardian_api_key
-```
-
-Start it:
-
-```bash
-node index.js
-```
-
-The server logs `✅ MongoDB connected` and `🚀 Server running on port 5000` when it's up.
-
-### Client
-
-```bash
-cd client
-npm install
-npm run dev
-```
-
-Vite serves the app at `http://localhost:5173`.
-
-> **Note:** the client currently hardcodes the deployed API host (`https://onepointnews-server.onrender.com`) in [newscarousel.jsx](client/src/components/newscarousel.jsx#L50) and [NewsFeed.jsx](client/src/components/NewsFeed.jsx#L15). To develop against your local server, change those URLs to `http://localhost:5000` — or better, move the base URL into a `VITE_API_URL` env variable.
-
-## API reference
-
-### News
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/api/news` | Latest articles, unfiltered |
-| `GET` | `/api/news/:category` | Articles for a section (`all`, `world`, `business`, `technology`, `environment`, `politics`) |
-
-Both return `{ carousel: Article[], feed: Article[] }`, where an article is:
-
-```json
-{
-  "_id": "guardian-article-id",
-  "title": "...",
-  "img": "https://...",
-  "url": "https://www.theguardian.com/...",
-  "time": "2025-01-01T00:00:00Z",
-  "source": "The Guardian",
-  "description": "...",
-  "category": "world"
-}
-```
-
-### Interactions
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `POST` | `/api/interactions/like/:postId` | Increment likes, returns `{ likes }` |
-| `POST` | `/api/interactions/view/:postId` | Increment views, returns `{ views }` |
-| `POST` | `/api/interactions/stats` | Body `{ postIds: string[] }`, returns a map of `postId → { likes, views }` |
-
-Counts are upserted, so a post gets a record the first time it's interacted with.
-
-## Known gaps
-
-These are unfinished rather than broken by design — worth knowing before you build on top:
-
-- The sidebar links to sections (`film`, `lifeandstyle`, `Sport`, `Finance`, `Trending News`) that aren't in the server's category map, so those routes fall back to unfiltered results.
-- The sidebar search input is presentational; there's no search endpoint yet.
-- `NewsFeed` tracks likes and views in component state only. It never calls the interaction endpoints, so counts reset on reload and aren't shared between visitors.
-- `server/utils/fetchNews.js` is leftover NewsAPI code using CommonJS `module.exports` in an ESM package. Nothing imports it.
-- `server/controllers/interactionController.js` imports a model file that doesn't exist (`interactionModel.js`) and is never wired into a route.
-- `server/package.json` has `"dev": "index.js"`, which isn't a runnable command. Use `node index.js`, or change it to `"dev": "node index.js"`.
-- `/api/interactions/stats` is registered twice in [interactions.js](server/routes/interactions.js); the second handler references an undefined `PostStats` and is unreachable.
-
-## Security note
-
-[newsController.js](server/controllers/newsController.js#L17) falls back to a hardcoded Guardian API key when `NEWS_API_KEY` is unset. Since that key is committed to the repo, it should be rotated and the fallback removed so the app relies on the environment variable alone.
+Provider documentation is available at [Guardian](https://open-platform.theguardian.com/documentation/), [NewsAPI](https://newsapi.org/docs/endpoints/top-headlines), [GNews](https://docs.gnews.io/), and [Grok web search](https://docs.grok.com/developers/tools/web-search).
