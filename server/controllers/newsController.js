@@ -1,11 +1,12 @@
 import { aggregate, cachedHeadlines, publisherNews, isPublisherDomain } from '../newsService.js';
-import { Follow } from '../social.js';
+import { Follow, visibility } from '../relationships.js';
 export async function getPublisher(req, res) {
   const domain = req.params.domain.toLowerCase();
   if (!isPublisherDomain(domain)) return res.status(400).json({ error: 'Invalid publisher domain.' });
+  const { blocked } = await visibility(req.user._id);
   const [feed, followers] = await Promise.all([
     publisherNews(domain),
-    Follow.countDocuments({ kind: 'channel', target: domain }),
+    Follow.countDocuments({ kind: 'channel', target: domain, user: { $nin: blocked } }),
   ]);
   res.json({ profile: { id: domain, name: feed[0]?.source || (domain === 'theguardian.com' ? 'The Guardian' : domain) }, feed, followers });
 }

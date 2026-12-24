@@ -22,7 +22,7 @@ app.use((req, res, next) => {
   next();
 });
 // Parse larger post uploads only after session validation in the social router.
-app.use((req, res, next) => req.method === 'POST' && /^\/api\/social\/posts\/?$/i.test(req.path)
+app.use((req, res, next) => req.method === 'POST' && /^\/api\/social\/(?:posts|profile)\/?$/i.test(req.path)
   ? next() : smallJson(req, res, next));
 app.use('/api/auth', authRouter);
 app.get('/api/health', (req, res) => res.json({ status: 'ok', version: process.env.RENDER_GIT_COMMIT || 'local' }));

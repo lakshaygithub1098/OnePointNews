@@ -12,10 +12,10 @@ export const Post = mongoose.model('Post', new Schema({
   deleted: Boolean,
   images: [{ _id: false, alt: String, width: Number, height: Number }],
   mediaBytes: { type: [Buffer], select: false, default: undefined },
-}, { timestamps: true }).index({ parent: 1, _id: -1 }).index({ author: 1, _id: -1 })
+}, { timestamps: true }).index({ createdAt: -1 }).index({ parent: 1, _id: -1 }).index({ author: 1, _id: -1 })
   .index({ author: 1, repost: 1 }, { unique: true, partialFilterExpression: { repost: { $type: 'objectId' } } }));
 
-const Like = mongoose.model('Like', new Schema({ user: id, post: id }).index({ post: 1, user: 1 }, { unique: true }));
+export const Like = mongoose.model('Like', new Schema({ user: id, post: id }).index({ post: 1, user: 1 }, { unique: true }).index({ user: 1, _id: -1 }));
 export const Bookmark = mongoose.model('Bookmark', new Schema({
   user: id, key: String, article: { type: Schema.Types.Mixed },
 }).index({ user: 1, key: 1 }, { unique: true }));
@@ -32,14 +32,14 @@ export async function upsert(model, filter, values = filter) {
   }
 }
 
-export async function activePost(value) {
+export async function activePost(value, hidden = []) {
   if (!mongoose.isObjectIdOrHexString(value)) fail(404, 'Post unavailable.');
-  const post = await Post.findOne({ _id: value, deleted: { $ne: true }, repost: null }).lean();
+  const post = await Post.findOne({ _id: value, author: { $nin: hidden }, deleted: { $ne: true }, repost: null }).lean();
   if (!post) fail(404, 'Post unavailable.');
   return post;
 }
 
-export const findPosts = (filter) => Post.find(filter).sort({ _id: -1 }).populate('author', 'name handle').lean();
+export const findPosts = (filter) => Post.find(filter).sort({ _id: -1 }).populate('author', 'name handle avatarVersion').lean();
 
 async function counts(model, field, ids, extra = {}) {
   const rows = await model.aggregate([
@@ -50,17 +50,19 @@ async function counts(model, field, ids, extra = {}) {
 }
 
 // Resolve references in batches so a feed never exposes private liker identities or image bytes.
-export async function decorate(rows, user) {
+export async function decorate(rows, user, hidden = []) {
+  const excluded = new Set(hidden.map(String));
+  rows = rows.filter(row => row.author && !excluded.has(String(row.author._id)));
   const references = rows.flatMap(row => [row.repost, row.quote]).filter(Boolean);
-  const targets = references.length ? await findPosts({ _id: { $in: references }, deleted: { $ne: true } }) : [];
+  const targets = references.length ? await findPosts({ _id: { $in: references }, deleted: { $ne: true }, author: { $nin: hidden } }) : [];
   const originals = [...rows, ...targets];
   const quotes = targets.map(row => row.quote).filter(Boolean);
-  const embedded = quotes.length ? await findPosts({ _id: { $in: quotes }, deleted: { $ne: true } }) : [];
+  const embedded = quotes.length ? await findPosts({ _id: { $in: quotes }, deleted: { $ne: true }, author: { $nin: hidden } }) : [];
   const byId = new Map([...originals, ...embedded].map(row => [String(row._id), row]));
   const ids = originals.map(row => row._id);
-  const live = { deleted: { $ne: true } };
+  const live = { deleted: { $ne: true }, author: { $nin: hidden } };
   const [likes, replies, reposts, mine, myReposts] = await Promise.all([
-    counts(Like, 'post', ids), counts(Post, 'parent', ids, live), counts(Post, 'repost', ids, live),
+    counts(Like, 'post', ids, { user: { $nin: hidden } }), counts(Post, 'parent', ids, live), counts(Post, 'repost', ids, live),
     Like.distinct('post', { user, post: { $in: ids } }),
     Post.distinct('repost', { author: user, repost: { $in: ids }, ...live }),
   ]);

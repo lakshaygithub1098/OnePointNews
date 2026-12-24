@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, MessageCircle, Repeat2, Quote, Share, Bookmark, Trash2, Sparkles } from 'lucide-react';
+import TokenSuggestions from './TokenSuggestions';
+import { AccountActions } from './Community';
 import { api } from './api';
 
 export function QuotePreview({ post }) {
@@ -11,7 +13,21 @@ export function QuotePreview({ post }) {
   </Link>;
 }
 
-export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, check, refresh, report, toast }) {
+function PostText({text,path}) {
+  const pattern = /(?<![\p{L}\p{N}_])(?:@[a-zA-Z0-9_]{3,24}|#[\p{L}\p{N}_]{1,64})(?![\p{L}\p{N}_])/gu;
+  const parts = [];
+  let offset = 0;
+  for (const match of text.matchAll(pattern)) {
+    parts.push(<Link key={'text'+offset} to={path}>{text.slice(offset,match.index)}</Link>);
+    const token=match[0];
+    parts.push(<Link className="topic-link" key={match.index} to={token[0]==='@'?'/people/'+token.slice(1).toLowerCase():'/search?q='+encodeURIComponent(token)}>{token}</Link>);
+    offset=match.index+token.length;
+  }
+  parts.push(<Link key={'end'+offset} to={path}>{text.slice(offset)}</Link>);
+  return <p className="post-copy">{parts}</p>;
+}
+
+export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, check, refresh, report, toast, moderate }) {
   const [busy, setBusy] = useState(false);
   const path = '/posts/' + post._id;
   const author = post.author;
@@ -29,13 +45,13 @@ export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, 
     catch { report('Copy the link from the post timestamp or address bar.'); }
   }
   if (post.deleted) return <article><Link to={path}>Deleted post · View conversation</Link></article>;
-  return <article className="member-post">{avatar(author.name)}<div className="body">
+  return <article className="member-post">{avatar(author.name,author)}<div className="body">
     {post.repostedBy && <small className="attribution"><Repeat2 size={14}/> Reposted by <Link to={'/people/' + post.repostedBy.handle}>{post.repostedBy.name}</Link></small>}
     <div className="by"><Link className="profile-link" to={'/people/' + author.handle}><strong>{author.name}</strong></Link>
       <span>@{author.handle}</span><Link className="post-date" to={path} aria-label={'Open post by ' + author.name}><time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time></Link>
       {author._id !== user.id && follow('person', author._id)}</div>
     {post.parent && <Link className="context-link" to={'/posts/' + post.parent}>In reply to a post ↗</Link>}
-    {post.text && <Link className="post-copy" to={path}><p>{post.text}</p></Link>}
+    {post.text && <PostText path={path} text={post.text}/>}
     {post.images?.length > 0 && <div className={'post-images count-' + post.images.length}>{post.images.map((img, i) => {
       const url = '/api/social' + path + '/images/' + i;
       return <a href={url} target="_blank" rel="noreferrer" key={i}><img loading="lazy" src={url} alt={img.alt || 'Post image ' + (i + 1)} width={img.width} height={img.height}/></a>;
@@ -53,6 +69,7 @@ export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, 
         if (window.confirm('Delete this post and its images? Replies will remain in the conversation.')) write(() => api('/social' + path + '/delete', {}));
       }}><Trash2/></button>}
     </footer>
+    {author._id!==user.id && <AccountActions person={{id:author._id,handle:author.handle}} post={post._id} changed={moderate} toast={toast}/>}
   </div></article>;
 }
 
@@ -64,7 +81,7 @@ export function Thread({ id, revision, refresh, renderPost }) {
   useEffect(() => {
     let active = true;
     api('/social/posts/' + id).then(result => { if (active) { setData(result); setError(''); } })
-      .catch(e => { if (active) setError(e.message); });
+      .catch(e => { if (active) {setData(null);setError(e.message);} });
     return () => { active = false; };
   }, [id, revision]);
   async function reply(event) {
@@ -85,6 +102,7 @@ export function Thread({ id, revision, refresh, renderPost }) {
       {!data.post.deleted && <form className="reply-box" onSubmit={reply}>
         <label htmlFor="reply">Reply to @{data.post.author.handle}</label>
         <textarea id="reply" rows={2} maxLength={1000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="Add to the conversation"/>
+        <TokenSuggestions text={draft} onChoose={setDraft}/>
         <button className="primary" disabled={busy || !draft.trim()}>Reply</button>
       </form>}
       <h3 className="thread-label">Replies</h3>
