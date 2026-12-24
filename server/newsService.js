@@ -1,4 +1,6 @@
 import axios from 'axios';
+// Preserve the Guardian setting used by the existing Render deployment.
+process.env.GUARDIAN_API_KEY ||= process.env.NEWS_API_KEY || '';
 export const safeUrl = value => { try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
 const plain = value => String(value || '').replace(/<[^>]*>/g, '').slice(0, 2000);
 export function normalize(article) {

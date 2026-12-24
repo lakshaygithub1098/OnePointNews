@@ -14,7 +14,7 @@ const Session = mongoose.model('Session', new mongoose.Schema({
 }));
 const hash = value => createHash('sha256').update(value).digest('hex');
 const cookieName = 'opn_session';
-const cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' };
+const cookieOptions = { httpOnly: true, secure: Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' };
 const tokenFrom = req => req.headers.cookie?.split(';').map(v => v.trim()).find(v => v.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
 export const publicUser = user => ({ id: String(user._id), name: user.name, handle: user.handle });
 export async function requireUser(req, res, next) {
