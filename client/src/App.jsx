@@ -4,7 +4,19 @@ import { api } from './api';
 import {House,Search,Users,Sparkles,Bookmark,UserRound,ArrowLeft,ArrowUpRight,Smile,Hash,LogOut,Repeat2,Share,Feather} from 'lucide-react'
 import {Brand,Globe} from './Brand'
 import Appearance from './Appearance'
+import { PostCard, QuotePreview, Thread } from './PostCard'
+import { ImagePicker } from './Images'
+import { useBookmarks } from './useBookmarks'
 import './App.css'
+
+function encodeImages(files) {
+  return Promise.all(files.map(({ file, alt }) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ data: reader.result, alt });
+    reader.onerror = () => reject(new Error('Could not open this image.'));
+    reader.readAsDataURL(file);
+  })));
+}
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -16,7 +28,7 @@ export default function App() {
     return () => window.removeEventListener('session-expired', expire);
   }, []);
   if (!ready) return <div className="welcome">Loading ONE POINT NEWS…</div>;
-  return user ? <Workspace user={user} onLogout={() => setUser(null)} /> : <Auth onLogin={setUser} />;
+  return user ? <Workspace key={user.id} user={user} onLogout={() => setUser(null)} /> : <Auth onLogin={setUser} />;
 }
 function Auth({ onLogin }) {
   const [signup, setSignup] = useState(false);
@@ -42,7 +54,8 @@ function Workspace({ user, onLogout }) {
   const profileData = profileResult?.path === profilePath ? profileResult.data : null;
   const profileError = profileResult?.path === profilePath ? profileResult.error : '';
   const [selectedTab, setTab] = useState('For you');
-  const tab = profilePath ? 'Profile' : selectedTab;
+  const postId = pathname.match(/^\/posts\/([^/]+)\/?$/)?.[1];
+  const tab = postId ? 'Conversation' : profilePath ? 'Profile' : selectedTab;
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [news, setNews] = useState([]);
@@ -55,6 +68,8 @@ function Workspace({ user, onLogout }) {
   const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState('');
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState([]);
+  const [quoted, setQuoted] = useState(null);
   const [claim, setClaim] = useState('');
   const [followsReady, setFollowsReady] = useState(false);
   useEffect(() => {
@@ -78,7 +93,7 @@ function Workspace({ user, onLogout }) {
   }, [profilePath, profileKind, revision]);
   useEffect(() => {
     let active = true;
-    if (profilePath || tab==='Grok'||tab==='Bookmarks') return;
+    if (profilePath || tab==='Conversation' || tab==='Grok'||tab==='Bookmarks') return;
     setLoading(true); setError('');
     Promise.all([api(`/news/${category}?following=${tab === 'Following'}`), api(`/social/posts?following=${tab === 'Following'}`)])
       .then(([n, p]) => { if (active) { setNews(n.feed); setProviders(n.providers); setPosts(p.posts); } })
@@ -114,15 +129,17 @@ function Workspace({ user, onLogout }) {
   }
   async function publish(e) {
     e.preventDefault(); setPending('post');
-    try { await api('/social/posts', { text: draft }); setDraft(''); setRevision(v => v + 1); }
+    try {
+      await api('/social/posts', { text: draft, quote: quoted?._id, images: await encodeImages(files) });
+      setDraft(''); setQuoted(null); setFiles([]); setError(''); go('Home'); setRevision(v => v + 1);
+    }
     catch (err) { setError(err.message); } finally { setPending(''); }
   }
   const followButton = (kind, target) => <button className="follow" aria-pressed={isFollowing(kind, target)} disabled={!followsReady || pendingFollows.includes(kind + ':' + target)} onClick={() => follow(kind, target)}>{isFollowing(kind, target) ? 'Following' : 'Follow'}</button>;
   const [menu, showMenu] = useState(false)
   const [feedback, notify] = useState('')
   const [emoji, showEmoji] = useState(false)
-  const storage = 'opn-saved-'+user.id
-  const [saved,setSaved] = useState(()=>JSON.parse(localStorage.getItem(storage)||'[]'))
+  const { items: saved, ready: bookmarksReady, toggle } = useBookmarks(user.id, revision, setError);
   const topics = ['World','Technology','Business','Politics','Environment','Sports','Health']
   const nav = [['Home',House],['Explore',Search],['Following',Users],['Grok',Sparkles],['Bookmarks',Bookmark],['Profile',UserRound]]
   const home = tab==='For you'||tab==='Following'
@@ -135,10 +152,6 @@ function Workspace({ user, onLogout }) {
   function compose(text=draft){
     setDraft(text);go('Home')
     requestAnimationFrame(()=>document.getElementById('post')?.focus())
-  }
-  function toggle(item){
-    const next=saved.some(x=>x._id===item._id)?saved.filter(x=>x._id!==item._id):[item,...saved]
-    try{localStorage.setItem(storage,JSON.stringify(next));setSaved(next)}catch{setError('Browser storage full. Remove a bookmark first.')}
   }
   const avatar=name=><span className="avatar" style={{background:['#45ffca','#feffac','#ffb6d9','#d67bff'][name.charCodeAt(0)%4]}}>{name[0].toUpperCase()}</span>
   const publishers=Array.from(new Map(news.map(n=>[n.channel,n.source])))
@@ -157,9 +170,18 @@ function Workspace({ user, onLogout }) {
   const topicsList=<section className="box"><h2>Explore topics</h2>{topics.map((t,i)=><button className="topic" key={t} onClick={()=>go('Home',t.toLowerCase())}><span>0{i+1}</span>{t}<ArrowUpRight/></button>)}</section>
   const matches=s=>s.toLowerCase().includes(query.toLowerCase())
   const feed=tab==='Bookmarks'?saved:tab==='Profile'?(profileData?.posts || profileData?.feed || []):
-    [...(category==='all'?posts:[]),...news].sort((a,b)=>Date.parse(b.time||b.createdAt)-Date.parse(a.time||a.createdAt))
+    [...(category==='all'?posts:[]),...news].sort((a,b)=>Date.parse(b.activityAt||b.time||b.createdAt)-Date.parse(a.activityAt||a.time||a.createdAt))
   const visible=feed.filter(p=>tab === 'Profile' || matches(p.text||[p.title,p.source,p.description].join(' ')))
+  function refresh() { setRevision(value => value + 1); }
+  function toast(message) { notify(message); setTimeout(() => notify(''), 2200); }
+  function memberPost(p) {
+    return <PostCard key={p.activityId || p._id} post={p} user={user} avatar={avatar} follow={followButton}
+      marked={saved.some(item => item._id === p._id)} bookmark={toggle} refresh={refresh}
+      quote={item => { setQuoted(item); compose(draft); }} report={setError} toast={toast}
+      check={text => { setClaim(text || ''); go('Grok'); }}/>;
+  }
   function story(p){
+    if (!p.url) return memberPost(p);
     const name=p.source||p.author?.name||'Member', id=p.channel||p.author?._id
     const marked=saved.some(x=>x._id===p._id)
     const text=p.url||p.text, time=new Date(p.time||p.createdAt)
@@ -169,9 +191,9 @@ function Workspace({ user, onLogout }) {
       {id&&id!==user.id&&followButton(p.url?'channel':'person',id)}</div>
       {p.url?<a href={p.url} target="_blank" rel="noreferrer"><h3>{p.title}</h3><p>{p.description}</p>{p.img&&<img className="photo" loading="lazy" src={p.img} alt="" onError={e=>e.currentTarget.hidden=true}/>}</a>:<p>{p.text}</p>}
       <footer>
-      <button title="Quote in a post" onClick={()=>compose(('“'+(p.title||p.text)+'” '+(p.url||'@'+p.author?.handle)+'\n').slice(0,1000))}><Repeat2/></button>
+      <button title="Quote in a post" onClick={()=>{setQuoted(null);compose(('“'+(p.title||p.text)+'” '+(p.url||'@'+p.author?.handle)+'\n').slice(0,1000))}}><Repeat2/></button>
       <button title="Check with Grok" onClick={()=>{setClaim(('Check this claim against reliable sources. '+(p.title||'')+' '+text).slice(0,3000));go('Grok')}}><Sparkles/> Ask Grok</button>
-      <button title={marked?'Remove bookmark':'Bookmark on this device'} aria-pressed={marked} onClick={()=>toggle(p)}><Bookmark fill={marked?'currentColor':'none'}/></button>
+      <button title={marked?'Remove bookmark':'Bookmark article'} aria-pressed={marked} disabled={!bookmarksReady} onClick={()=>toggle(p).catch(e=>setError(e.message))}><Bookmark fill={marked?'currentColor':'none'}/></button>
       <button title="Copy link or post text" onClick={async()=>{try{await navigator.clipboard.writeText(text);notify('Copied')}catch{notify('Copy unavailable')}setTimeout(()=>notify(''),2000)}}><Share/></button>
       </footer></div></article>
   }
@@ -182,12 +204,14 @@ function Workspace({ user, onLogout }) {
   <Appearance/>
   <div className="account row">{avatar(user.name)}<div><strong>{profileLink("person", user.handle, user.name)}</strong><small>@{user.handle}</small></div><button title="Sign out" onClick={async()=>{try{await api('/auth/logout',{});onLogout()}catch(e){setError(e.message)}}}><LogOut/></button></div></aside>
   <main><div className="mobile"><button aria-label="Account menu" onClick={()=>showMenu(true)}>{avatar(user.name)}</button><Brand/><button aria-label="Grok" onClick={()=>go('Grok')}><Sparkles/></button></div>
-  {home?<div className="tabs">{['For you','Following',...topics].map(t=><button key={t} className={(category==='all'?tab===t:category===t.toLowerCase())?'active':''} onClick={()=>topics.includes(t)?go('Home',t.toLowerCase()):go(t)}>{t}</button>)}</div>:<header><button aria-label="Home" onClick={()=>go('Home')}><ArrowLeft/></button><h2>{profileData?.profile.name || tab}</h2></header>}
+  {home?<div className="tabs">{['For you','Following',...topics].map(t=><button key={t} className={(category==='all'?tab===t:category===t.toLowerCase())?'active':''} onClick={()=>topics.includes(t)?go('Home',t.toLowerCase()):go(t)}>{t}</button>)}</div>:<header><button aria-label="Home" onClick={()=>go('Home')}><ArrowLeft/></button><h2>{(tab === 'Profile' && profileData?.profile.name) || tab}</h2></header>}
   {error&&<p role="alert">{error}</p>}
   {home&&<form className="composer" onSubmit={publish}>{avatar(user.name)}<div className="body"><textarea aria-label="Post" id="post" rows={2} maxLength={1000} placeholder="What’s happening?!" value={draft} onChange={e=>setDraft(e.target.value)}/>
+  {quoted && <><QuotePreview post={quoted}/><button type="button" onClick={()=>setQuoted(null)}>Remove quote</button></>}
+  <ImagePicker files={files} onChange={setFiles} disabled={pending==='post'}/>
   {emoji&&<div>{['📰','👀','🔥','👏','💡','🌍','❤️','🙌'].map(s=><button type="button" key={s} onClick={()=>{if(draft.length+s.length<=1000)setDraft(draft+s);showEmoji(false)}}>{s}</button>)}</div>}
-  <div className="tools"><button type="button" title="Emoji" onClick={()=>showEmoji(!emoji)}><Smile/></button><button type="button" title="Add hashtag" onClick={()=>compose((draft+' #').slice(0,1000))}><Hash/></button><button type="button" title="Check draft with Grok" onClick={()=>{setClaim(draft);go('Grok')}}><Sparkles/></button><small>{draft.length||''}</small><button className="primary" disabled={!draft.trim()||pending==='post'}>Post</button></div></div></form>}
-  {tab==='Grok'?<Grok initialClaim={claim}/>:tab==='Explore'?<div className="panel">{search}<h2>People and channels</h2>{suggestions.filter(x=>matches(x.slice(2).join(' '))).map(person)}{follows.filter(f=>f.kind==='channel'&&!publishers.some(([id])=>id===f.target)&&matches(f.target)).map(f=>person(['channel',f.target,f.target,f.target]))}{topicsList}</div>:<>
+  <div className="tools"><button type="button" title="Emoji" onClick={()=>showEmoji(!emoji)}><Smile/></button><button type="button" title="Add hashtag" onClick={()=>compose((draft+' #').slice(0,1000))}><Hash/></button><button type="button" title="Check draft with Grok" onClick={()=>{setClaim(draft);go('Grok')}}><Sparkles/></button><small>{draft.length||''}</small><button className="primary" disabled={(!draft.trim()&&!files.length)||pending==='post'}>Post</button></div></div></form>}
+  {postId?<Thread key={postId} id={postId} revision={revision} refresh={refresh} renderPost={memberPost}/>:tab==='Grok'?<Grok initialClaim={claim}/>:tab==='Explore'?<div className="panel">{search}<h2>People and channels</h2>{suggestions.filter(x=>matches(x.slice(2).join(' '))).map(person)}{follows.filter(f=>f.kind==='channel'&&!publishers.some(([id])=>id===f.target)&&matches(f.target)).map(f=>person(['channel',f.target,f.target,f.target]))}{topicsList}</div>:<>
   {profileError && <p role="alert">{profileError}</p>}
   {profileData && tab === 'Profile' && <section className="profile">
     <div className="profile-cover" />
@@ -206,8 +230,8 @@ function Workspace({ user, onLogout }) {
     </div>
     <h3>{profileKind === 'person' ? 'Posts' : 'Latest headlines'}</h3>
   </section>}
-  {tab==='Bookmarks'&&<small className="panel">Saved on this device</small>}
-  {profileError ? null : (loading&&home || (profilePath && !profileData))?<p className="panel">Loading your feed…</p>:visible.length?visible.map(story):<p className="panel">{tab==='Following'?'Follow people and publishers to see updates here.':tab==='Bookmarks'?'Bookmark a story to read it later.':tab==='Profile'?(profileKind === 'person' ? 'No posts yet.' : 'No current headlines are available from the connected news providers.'):'No matching stories.'}</p>}</>}
+  {tab==='Bookmarks'&&<small className="panel">Saved to your account</small>}
+  {profileError ? null : (loading&&home || (tab==='Bookmarks' && !bookmarksReady) || (profilePath && !profileData))?<p className="panel">Loading your feed…</p>:visible.length?visible.map(story):<p className="panel">{tab==='Following'?'Follow people and publishers to see updates here.':tab==='Bookmarks'?'Bookmark a story to read it later.':tab==='Profile'?(profileKind === 'person' ? 'No posts yet.' : 'No current headlines are available from the connected news providers.'):'No matching stories.'}</p>}</>}
   </main>
   <aside className="right">{home&&search}<section className="box"><h2>Who to follow</h2>{suggestions.slice(0,4).map(person)}<button className="more" onClick={()=>go('Explore')}>Explore people and channels</button></section>{topicsList}
   <small>{providers.filter(p=>p.status==='available').map(p=>p.name).join(' · ')}</small></aside>
