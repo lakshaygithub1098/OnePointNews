@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import './App.css';
+import {House,Search,Users,Sparkles,Bookmark,UserRound,ArrowLeft,ArrowUpRight,Smile,Hash,LogOut,Repeat2,Share,Feather} from 'lucide-react'
+import {Brand,Globe} from './Brand'
+import '@fontsource-variable/roboto'
+import '@fontsource-variable/roboto-condensed'
+import './App.css'
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -23,7 +27,7 @@ function Auth({ onLogin }) {
     try { onLogin((await api(`/auth/${signup ? 'signup' : 'login'}`, Object.fromEntries(new FormData(e.currentTarget)))).user); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   }
-  return <div className="auth-page"><section className="intro"><div className="brand">◉ ONE POINT NEWS</div><span className="eyebrow">YOUR WORLD. IN PERSPECTIVE.</span><h1>Follow the story.<br />Find your people.<br /><em>Check the facts.</em></h1><p>News from multiple sources, voices you choose, and Grok to help you explore the evidence.</p></section><section className="auth-card"><h2>{signup ? 'Join the conversation' : 'Welcome back'}</h2><p>{signup ? 'Create your ONE POINT NEWS account.' : 'Sign in to your news community.'}</p><form onSubmit={submit}>{signup && <><label>Name<input name="name" required maxLength={60} autoComplete="name" /></label><label>Handle<input name="handle" required pattern="[a-zA-Z0-9_]{3,24}" placeholder="your_handle" autoComplete="username" /></label></>}<label>Email<input name="email" type="email" required autoComplete="email" /></label><label>Password<input name="password" type="password" required minLength={signup ? 12 : undefined} autoComplete={signup ? 'new-password' : 'current-password'} /></label>{signup && <small>Use at least 12 characters.</small>}{error && <p role="alert" className="error">{error}</p>}<button className="primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</button></form><button className="text-button" onClick={() => { setSignup(!signup); setError(''); }}>{signup ? 'Already have an account? Sign in' : 'New here? Create an account'}</button></section></div>;
+  return <div className="auth-page"><section className="intro"><Brand/><Globe/><h1>Follow the story<span>.</span></h1><p>News from the people and publishers you follow.</p></section><section className="auth-card"><h2>{signup ? 'Join the conversation' : 'Welcome back'}</h2><p>{signup ? 'Create your ONE POINT NEWS account.' : 'Sign in to your news community.'}</p><form onSubmit={submit}>{signup && <><label>Name<input name="name" required maxLength={60} autoComplete="name" /></label><label>Handle<input name="handle" required pattern="[a-zA-Z0-9_]{3,24}" placeholder="your_handle" autoComplete="username" /></label></>}<label>Email<input name="email" type="email" required autoComplete="email" /></label><label>Password<input name="password" type="password" required minLength={signup ? 12 : undefined} autoComplete={signup ? 'new-password' : 'current-password'} /></label>{signup && <small>Use at least 12 characters.</small>}{error && <p role="alert" className="error">{error}</p>}<button className="primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</button></form><button className="text-button" onClick={() => { setSignup(!signup); setError(''); }}>{signup ? 'Already have an account? Sign in' : 'New here? Create an account'}</button></section></div>;
 }
 function Workspace({ user, onLogout }) {
   const [tab, setTab] = useState('For you');
@@ -43,13 +47,13 @@ function Workspace({ user, onLogout }) {
   useEffect(() => { api('/social/discover').then(d => { setPeople(d.people); setFollows(d.follows); }).catch(e => setError(e.message)); }, [revision]);
   useEffect(() => {
     let active = true;
-    if (!['For you', 'Following'].includes(tab)) return;
+    if (tab==='Grok'||tab==='Bookmarks') return;
     setLoading(true); setError('');
-    Promise.all([api(`/news/${category}?following=${tab === 'Following'}&q=${encodeURIComponent(query)}`), api(`/social/posts?following=${tab === 'Following'}`)])
+    Promise.all([api(`/news/${category}?following=${tab === 'Following'}`), api(`/social/posts?following=${tab === 'Following'}`)])
       .then(([n, p]) => { if (active) { setNews(n.feed); setProviders(n.providers); setPosts(p.posts); } })
       .catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [tab, category, query, revision]);
+  }, [tab, category, revision]);
   const isFollowing = (kind, target) => follows.some(f => f.kind === kind && f.target === target);
   async function follow(kind, target) {
     setPending(target); setError('');
@@ -61,8 +65,74 @@ function Workspace({ user, onLogout }) {
     try { await api('/social/posts', { text: draft }); setDraft(''); setRevision(v => v + 1); }
     catch (err) { setError(err.message); } finally { setPending(''); }
   }
-  const followButton = (kind, target) => <button className="follow" disabled={pending === target} onClick={() => follow(kind, target)}>{isFollowing(kind, target) ? 'Following ✓' : 'Follow +'}</button>;
-  return <div className="shell"><aside className="navigation"><a className="brand" href="/">◉ <span>ONE POINT<br />NEWS</span></a><nav>{['For you', 'Following', 'Discover', 'Grok'].map((item, i) => <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}><span>{['⌂', '♧', '◎', '✦'][i]}</span>{item}</button>)}</nav><div className="account"><strong>{user.name}</strong><small>@{user.handle}</small><button onClick={async () => { try { await api('/auth/logout', {}); onLogout(); } catch (e) { setError(e.message); } }}>Sign out</button></div></aside><main className="timeline"><header><div><span className="eyebrow">THE WORLD, CONNECTED</span><h1>{tab === 'Grok' ? 'Ask Grok' : tab}</h1></div><span className="badge">ONE POINT NEWS</span></header>{error && <p className="error" role="alert">{error}</p>}{tab === 'Grok' ? <Grok initialClaim={claim} /> : tab === 'Discover' ? <section className="panel"><h2>People to follow</h2><p>Find voices from your community.</p>{people.length === 0 && <p>No other accounts yet. Invite someone to join.</p>}{people.map(p => <div className="person" key={p.id}><div className="avatar">{p.name[0]}</div><div><strong>{p.name}</strong><small>@{p.handle}</small></div>{followButton('person', p.id)}</div>)}<h2>Your channels</h2>{follows.filter(f => f.kind === 'channel').map(f => <div className="person" key={f.target}><strong>{f.target}</strong>{followButton('channel', f.target)}</div>)}<p>Follow publishers directly from their stories in your feed.</p></section> : <><div className="filters"><input aria-label="Search loaded news" placeholder="Search news…" value={query} onChange={e => setQuery(e.target.value)} /><select aria-label="News category" value={category} onChange={e => setCategory(e.target.value)}>{['all', 'world', 'technology', 'business', 'politics', 'environment', 'sports', 'health'].map(c => <option key={c}>{c}</option>)}</select></div><form className="composer" onSubmit={publish}><label htmlFor="post">Share your perspective</label><textarea id="post" placeholder="What’s happening in your world?" value={draft} maxLength={1000} onChange={e => setDraft(e.target.value)} /><div><small>{draft.length}/1000</small><button className="primary" disabled={!draft.trim() || pending === 'post'}>Post</button></div></form>{loading ? <p className="panel" role="status">Loading your feed…</p> : <>{posts.filter(p => !query || p.text.toLowerCase().includes(query.toLowerCase())).map(p => <article className="story" key={p._id}><div className="story-head"><div className="avatar">{p.author?.name?.[0] || '?'}</div><div><strong>{p.author?.name || 'Member'}</strong><small>@{p.author?.handle} · {new Date(p.createdAt).toLocaleDateString()}</small></div>{p.author?._id !== user.id && followButton('person', p.author._id)}</div><p className="post-text">{p.text}</p></article>)}{news.map(n => <article className="story" key={n._id}><div className="story-head"><div className="avatar">{n.source[0]}</div><div><strong>{n.source}</strong><small>{n.channel} · {new Date(n.time).toLocaleDateString()}</small></div>{followButton('channel', n.channel)}</div><a href={n.url} target="_blank" rel="noreferrer"><h2>{n.title}</h2></a><p>{n.description}</p>{n.img && <img className="story-image" src={n.img} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = 'none'; }} />}<footer><a href={n.url} target="_blank" rel="noreferrer">Read full story ↗</a><button onClick={() => { setClaim(`Check this news claim and compare sources.\n${n.title}\n${n.url}`); setTab('Grok'); }}>✦ Check with Grok</button></footer></article>)}{!news.length && <div className="panel"><h2>{tab === 'Following' ? 'Build your following feed' : 'No stories available'}</h2><p>{tab === 'Following' ? 'Follow publishers and people from For you and Discover to see their updates here.' : 'Try another category or search. News appears when a connected provider returns articles.'}</p></div>}</>}</>}</main><aside className="context"><div className="panel"><span className="eyebrow">A CLEARER PICTURE</span><h2>Stay curious.<br />Stay informed.</h2><p>Explore the headlines. Follow different perspectives. Ask for the evidence.</p><button onClick={() => setTab('Grok')}>✦ Ask Grok</button></div><div className="panel"><h3>News connections</h3>{providers.map(p => <p key={p.name} className="provider"><span>{p.name}</span><small>{p.status}</small></p>)}</div><small>ONE POINT NEWS · Your daily perspective</small></aside></div>;
+  const followButton = (kind, target) => <button className="follow" disabled={pending === target} onClick={() => follow(kind, target)}>{isFollowing(kind, target) ? 'Following' : 'Follow'}</button>;
+  const [menu, showMenu] = useState(false)
+  const [feedback, notify] = useState('')
+  const [emoji, showEmoji] = useState(false)
+  const storage = 'opn-saved-'+user.id
+  const [saved,setSaved] = useState(()=>JSON.parse(localStorage.getItem(storage)||'[]'))
+  const topics = ['World','Technology','Business','Politics','Environment','Sports','Health']
+  const nav = [['Home',House],['Explore',Search],['Following',Users],['Grok',Sparkles],['Bookmarks',Bookmark],['Profile',UserRound]]
+  const home = tab==='For you'||tab==='Following'
+  function go(page,topic='all'){
+    setCategory(topic);setQuery('');setTab(page==='Home'?'For you':page)
+    showMenu(false);notify('');setError('');window.scrollTo(0,0)
+  }
+  function compose(text=draft){
+    setDraft(text);go('Home')
+    requestAnimationFrame(()=>document.getElementById('post')?.focus())
+  }
+  function toggle(item){
+    const next=saved.some(x=>x._id===item._id)?saved.filter(x=>x._id!==item._id):[item,...saved]
+    try{localStorage.setItem(storage,JSON.stringify(next));setSaved(next)}catch{setError('Browser storage full. Remove a bookmark first.')}
+  }
+  const avatar=name=><span className="avatar" style={{background:['#45ffca','#feffac','#ffb6d9','#d67bff'][name.charCodeAt(0)%4]}}>{name[0].toUpperCase()}</span>
+  const publishers=Array.from(new Map(news.map(n=>[n.channel,n.source])))
+  const suggestions=[...people.map(p=>['person',p.id,p.name,'@'+p.handle]),...publishers.map(([id,n])=>['channel',id,n,id])]
+  const person=([kind,id,name,sub])=><div className="row" key={kind+id}>{avatar(name)}<div><strong>{name}</strong><small>{sub}</small></div>{followButton(kind,id)}</div>
+  const search=<label className="search"><Search/><input value={query} placeholder="Search" aria-label="Search" onChange={e=>setQuery(e.target.value)}/></label>
+  const topicsList=<section className="box"><h2>Explore topics</h2>{topics.map((t,i)=><button className="topic" key={t} onClick={()=>go('Home',t.toLowerCase())}><span>0{i+1}</span>{t}<ArrowUpRight/></button>)}</section>
+  const matches=s=>s.toLowerCase().includes(query.toLowerCase())
+  const feed=tab==='Bookmarks'?saved:tab==='Profile'?posts.filter(p=>p.author?._id===user.id):
+    [...(category==='all'?posts:[]),...news].sort((a,b)=>Date.parse(b.time||b.createdAt)-Date.parse(a.time||a.createdAt))
+  const visible=feed.filter(p=>matches(p.text||[p.title,p.source,p.description].join(' ')))
+  function story(p){
+    const name=p.source||p.author?.name||'Member', id=p.channel||p.author?._id
+    const marked=saved.some(x=>x._id===p._id)
+    const text=p.url||p.text, time=new Date(p.time||p.createdAt)
+    const mins=Math.floor((Date.now()-time)/60000)
+    return <article key={p._id}>{avatar(name)}<div className="body">
+      <div className="by"><strong>{name}</strong><span>{p.channel||'@'+p.author?.handle}</span><time title={time.toLocaleString()}>· {mins<1?'now':mins<60?mins+'m':mins<1440?Math.floor(mins/60)+'h':time.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</time>
+      {id&&id!==user.id&&followButton(p.url?'channel':'person',id)}</div>
+      {p.url?<a href={p.url} target="_blank" rel="noreferrer"><h3>{p.title}</h3><p>{p.description}</p>{p.img&&<img className="photo" loading="lazy" src={p.img} alt="" onError={e=>e.currentTarget.hidden=true}/>}</a>:<p>{p.text}</p>}
+      <footer>
+      <button title="Quote in a post" onClick={()=>compose(('“'+(p.title||p.text)+'” '+(p.url||'@'+p.author?.handle)+'\n').slice(0,1000))}><Repeat2/></button>
+      <button title="Check with Grok" onClick={()=>{setClaim(('Check this claim against reliable sources. '+(p.title||'')+' '+text).slice(0,3000));go('Grok')}}><Sparkles/> Ask Grok</button>
+      <button title={marked?'Remove bookmark':'Bookmark on this device'} aria-pressed={marked} onClick={()=>toggle(p)}><Bookmark fill={marked?'currentColor':'none'}/></button>
+      <button title="Copy link or post text" onClick={async()=>{try{await navigator.clipboard.writeText(text);notify('Copied')}catch{notify('Copy unavailable')}setTimeout(()=>notify(''),2000)}}><Share/></button>
+      </footer></div></article>
+  }
+  const links=nav.map(([label],i)=>{const Icon=nav[i][1];return <button key={label} aria-label={label} className={tab===label||(tab==='For you'&&label==='Home')?'active':''} onClick={()=>{if(label==='Grok')setClaim('');go(label)}}><Icon/><span>{label}</span></button>})
+  return <div className="shell">
+  {menu&&<button aria-label="Close menu" className="shade" onClick={()=>showMenu(false)}/>}
+  <aside className={'left '+(menu?'open':'')}><Brand/><nav>{links}</nav><button className="primary" onClick={()=>compose()}>Post</button>
+  <div className="account row">{avatar(user.name)}<div><strong>{user.name}</strong><small>@{user.handle}</small></div><button title="Sign out" onClick={async()=>{try{await api('/auth/logout',{});onLogout()}catch(e){setError(e.message)}}}><LogOut/></button></div></aside>
+  <main><div className="mobile"><button aria-label="Account menu" onClick={()=>showMenu(true)}>{avatar(user.name)}</button><Brand/><button aria-label="Grok" onClick={()=>go('Grok')}><Sparkles/></button></div>
+  {home?<div className="tabs">{['For you','Following',...topics].map(t=><button key={t} className={(category==='all'?tab===t:category===t.toLowerCase())?'active':''} onClick={()=>topics.includes(t)?go('Home',t.toLowerCase()):go(t)}>{t}</button>)}</div>:<header><button aria-label="Home" onClick={()=>go('Home')}><ArrowLeft/></button><h2>{tab}</h2></header>}
+  {error&&<p role="alert">{error}</p>}
+  {home&&<form className="composer" onSubmit={publish}>{avatar(user.name)}<div className="body"><textarea aria-label="Post" id="post" rows={2} maxLength={1000} placeholder="What’s happening?!" value={draft} onChange={e=>setDraft(e.target.value)}/>
+  {emoji&&<div>{['📰','👀','🔥','👏','💡','🌍','❤️','🙌'].map(s=><button type="button" key={s} onClick={()=>{if(draft.length+s.length<=1000)setDraft(draft+s);showEmoji(false)}}>{s}</button>)}</div>}
+  <div className="tools"><button type="button" title="Emoji" onClick={()=>showEmoji(!emoji)}><Smile/></button><button type="button" title="Add hashtag" onClick={()=>compose((draft+' #').slice(0,1000))}><Hash/></button><button type="button" title="Check draft with Grok" onClick={()=>{setClaim(draft);go('Grok')}}><Sparkles/></button><small>{draft.length||''}</small><button className="primary" disabled={!draft.trim()||pending==='post'}>Post</button></div></div></form>}
+  {tab==='Grok'?<Grok initialClaim={claim}/>:tab==='Explore'?<div className="panel">{search}<h2>People and channels</h2>{suggestions.filter(x=>matches(x.slice(2).join(' '))).map(person)}{follows.filter(f=>f.kind==='channel'&&!publishers.some(([id])=>id===f.target)&&matches(f.target)).map(f=>person(['channel',f.target,f.target,'Following']))}{topicsList}</div>:<>
+  {tab==='Profile'&&<section className="panel">{avatar(user.name)}<h2>{user.name}</h2><small>@{user.handle} · {follows.length} following</small><h3>Recent posts</h3></section>}
+  {tab==='Bookmarks'&&<small className="panel">Saved on this device</small>}
+  {loading&&home?<p className="panel">Loading your feed…</p>:visible.length?visible.map(story):<p className="panel">{tab==='Following'?'Follow people and publishers to see updates here.':tab==='Bookmarks'?'Bookmark a story to read it later.':tab==='Profile'?'No recent posts.':'No matching stories.'}</p>}</>}
+  </main>
+  <aside className="right">{home&&search}<section className="box"><h2>Who to follow</h2>{suggestions.filter(([kind,id])=>!isFollowing(kind,id)).slice(0,4).map(person)}<button className="more" onClick={()=>go('Explore')}>Explore people and channels</button></section>{topicsList}
+  <small>{providers.filter(p=>p.status==='available').map(p=>p.name).join(' · ')}</small></aside>
+  <nav className="bottom">{links.slice(0,5)}</nav><button className="fab" aria-label="New post" onClick={()=>compose()}><Feather/></button>
+  {feedback&&<div role="status">{feedback}</div>}</div>
+
 }
 function Grok({ initialClaim }) {
   const [messages, setMessages] = useState([]);
