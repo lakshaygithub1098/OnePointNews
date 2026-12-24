@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 process.env.NODE_ENV = 'test';
-process.env.MONGOMS_DOWNLOAD_DIR = new URL('./.test-mongodb', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+process.env.MONGOMS_DOWNLOAD_DIR = fileURLToPath(new URL('./.test-mongodb', import.meta.url));
 test('accounts, session revocation, people follows and following posts', { timeout: 180000 }, async () => {
   const mongo = await MongoMemoryServer.create();
   let server;
