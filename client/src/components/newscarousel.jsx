@@ -6,7 +6,7 @@ import { Clock, Eye, ChevronLeft, ChevronRight } from "lucide-react";
 const NewsCarousel = () => {
   const [carouselItems, setCarouselItems] = useState([]);
   const timeout = useRef();
-  const [currentSlide, setCurrentSlide] = useState(0);
+  const [, setCurrentSlide] = useState(0);
 
   const [sliderRef, instanceRef] = useKeenSlider(
     {
@@ -128,3 +128,4 @@ const NewsCarousel = () => {
 };
 
 export default NewsCarousel;
+

@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-module.exports = {
+export default {
   darkMode: 'class', // Use class strategy for dark mode
   content: [
     "./src/**/*.{js,jsx,ts,tsx}",
@@ -9,4 +9,4 @@ module.exports = {
     extend: {},
   },
   plugins: [],
-} 
+}

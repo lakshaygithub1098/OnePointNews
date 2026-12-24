@@ -1,26 +1,34 @@
-// 📁 server/index.js
-import express from "express";
-import mongoose from "mongoose";
-import dotenv from "dotenv";
-import cors from "cors";
 
-import newsRoutes from "./routes/news.js";
-import interactionsRoute from "./routes/interactions.js";
-
-dotenv.config();
-
-const app = express();
-app.use(cors());
-app.use(express.json());
-
-app.use("/api/news", newsRoutes);
-app.use("/api/interactions", interactionsRoute);
-
-const PORT = process.env.PORT || 5000;
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("✅ MongoDB connected");
-    app.listen(PORT, "0.0.0.0", () => console.log(`🚀 Server running on port ${PORT}`));
-  })
-  .catch((err) => console.error("❌ MongoDB Error:", err));
+import 'dotenv/config';
+import express from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import { authRouter, requireUser } from './security.js';
+import socialRouter from './social.js';
+import newsRoutes from './routes/news.js';
+import grokRouter from './grok.js';
+export const app = express();
+const origin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+app.use(helmet());
+app.use(cors({ origin, credentials: true }));
+app.use(express.json({ limit: '24kb' }));
+app.use('/api', rateLimit({ windowMs: 60000, limit: 120 }));
+app.use((req, res, next) => {
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && (req.get('origin') !== origin || !req.is('application/json'))) return res.status(403).json({ error: 'Invalid request origin or content type.' });
+  next();
+});
+app.use('/api/auth', authRouter);
+app.use('/api/social', requireUser, socialRouter);
+app.use('/api/news', requireUser, newsRoutes);
+app.use('/api/grok', requireUser, grokRouter);
+app.use((err, req, res, next) => {
+  console.error(err.name);
+  res.status(500).json({ error: 'Unable to complete this request.' });
+});
+if (process.env.NODE_ENV !== 'test') {
+  if (!process.env.MONGO_URI) throw new Error('Set MONGO_URI in server/.env');
+  await mongoose.connect(process.env.MONGO_URI);
+  app.listen(process.env.PORT || 5000, () => console.log('ONE POINT NEWS server ready'));
+}
