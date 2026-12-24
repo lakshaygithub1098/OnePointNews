@@ -3,8 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from './api';
 import {House,Search,Users,Sparkles,Bookmark,UserRound,ArrowLeft,ArrowUpRight,Smile,Hash,LogOut,Repeat2,Share,Feather} from 'lucide-react'
 import {Brand,Globe} from './Brand'
-import '@fontsource-variable/roboto'
-import '@fontsource-variable/roboto-condensed'
+import Appearance from './Appearance'
 import './App.css'
 
 export default function App() {
@@ -28,7 +27,7 @@ function Auth({ onLogin }) {
     try { onLogin((await api(`/auth/${signup ? 'signup' : 'login'}`, Object.fromEntries(new FormData(e.currentTarget)))).user); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   }
-  return <div className="auth-page"><section className="intro"><Brand/><Globe/><h1>Follow the story<span>.</span></h1><p>News from the people and publishers you follow.</p></section><section className="auth-card"><h2>{signup ? 'Join the conversation' : 'Welcome back'}</h2><p>{signup ? 'Create your ONE POINT NEWS account.' : 'Sign in to your news community.'}</p><form onSubmit={submit}>{signup && <><label>Name<input name="name" required maxLength={60} autoComplete="name" /></label><label>Handle<input name="handle" required pattern="[a-zA-Z0-9_]{3,24}" placeholder="your_handle" autoComplete="username" /></label></>}<label>Email<input name="email" type="email" required autoComplete="email" /></label><label>Password<input name="password" type="password" required minLength={signup ? 12 : undefined} autoComplete={signup ? 'new-password' : 'current-password'} /></label>{signup && <small>Use at least 12 characters.</small>}{error && <p role="alert" className="error">{error}</p>}<button className="primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</button></form><button className="text-button" onClick={() => { setSignup(!signup); setError(''); }}>{signup ? 'Already have an account? Sign in' : 'New here? Create an account'}</button></section></div>;
+  return <div className="auth-page"><section className="intro"><Brand/><Globe/><h1>Follow the story<span>.</span></h1><p>News from the people and publishers you follow.</p></section><section className="auth-card"><Appearance/><h2>{signup ? 'Join the conversation' : 'Welcome back'}</h2><p>{signup ? 'Create your ONE POINT NEWS account.' : 'Sign in to your news community.'}</p><form onSubmit={submit}>{signup && <><label>Name<input name="name" required maxLength={60} autoComplete="name" /></label><label>Handle<input name="handle" required pattern="[a-zA-Z0-9_]{3,24}" placeholder="your_handle" autoComplete="username" /></label></>}<label>Email<input name="email" type="email" required autoComplete="email" /></label><label>Password<input name="password" type="password" required minLength={signup ? 12 : undefined} autoComplete={signup ? 'new-password' : 'current-password'} /></label>{signup && <small>Use at least 12 characters.</small>}{error && <p role="alert" className="error">{error}</p>}<button className="primary" disabled={busy}>{busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}</button></form><button className="text-button" onClick={() => { setSignup(!signup); setError(''); }}>{signup ? 'Already have an account? Sign in' : 'New here? Create an account'}</button></section></div>;
 }
 function Workspace({ user, onLogout }) {
   const { pathname } = useLocation();
@@ -180,6 +179,7 @@ function Workspace({ user, onLogout }) {
   return <div className="shell">
   {menu&&<button aria-label="Close menu" className="shade" onClick={()=>showMenu(false)}/>}
   <aside className={'left '+(menu?'open':'')}><Brand/><nav>{links}</nav><button className="primary" onClick={()=>compose()}>Post</button>
+  <Appearance/>
   <div className="account row">{avatar(user.name)}<div><strong>{profileLink("person", user.handle, user.name)}</strong><small>@{user.handle}</small></div><button title="Sign out" onClick={async()=>{try{await api('/auth/logout',{});onLogout()}catch(e){setError(e.message)}}}><LogOut/></button></div></aside>
   <main><div className="mobile"><button aria-label="Account menu" onClick={()=>showMenu(true)}>{avatar(user.name)}</button><Brand/><button aria-label="Grok" onClick={()=>go('Grok')}><Sparkles/></button></div>
   {home?<div className="tabs">{['For you','Following',...topics].map(t=><button key={t} className={(category==='all'?tab===t:category===t.toLowerCase())?'active':''} onClick={()=>topics.includes(t)?go('Home',t.toLowerCase()):go(t)}>{t}</button>)}</div>:<header><button aria-label="Home" onClick={()=>go('Home')}><ArrowLeft/></button><h2>{profileData?.profile.name || tab}</h2></header>}
