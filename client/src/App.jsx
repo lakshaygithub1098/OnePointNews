@@ -153,7 +153,15 @@ function Workspace({ user, onUpdate, onLogout }) {
   async function publish(e) {
     e.preventDefault(); setPending('post');
     try {
-      await api('/social/posts', { text: draft, quote: quoted?._id, images: await encodeImages(files) });
+      const article = quoted?.url ? {
+        url: quoted.url, title: quoted.title, source: quoted.source, img: quoted.img,
+      } : undefined;
+      await api('/social/posts', {
+        text: draft,
+        quote: article ? undefined : quoted?._id,
+        article,
+        images: await encodeImages(files),
+      });
       setDraft(''); setQuoted(null); setFiles([]); setError(''); go('Home'); setRevision(v => v + 1);
     }
     catch (err) { setError(err.message); } finally { setPending(''); }
@@ -218,7 +226,7 @@ function Workspace({ user, onUpdate, onLogout }) {
       {id&&id!==user.id&&followButton(p.url?'channel':'person',id)}</div>
       {p.url?<a href={p.url} target="_blank" rel="noreferrer"><h3>{p.title}</h3><p>{p.description}</p>{p.img&&<img className="photo" loading="lazy" src={p.img} alt="" onError={e=>e.currentTarget.hidden=true}/>}</a>:<p>{p.text}</p>}
       <footer>
-      <button title="Quote in a post" onClick={()=>{setQuoted(null);compose(('“'+(p.title||p.text)+'” '+(p.url||'@'+p.author?.handle)+'\n').slice(0,1000))}}><Repeat2/></button>
+      <button title="Quote article" aria-label="Quote article" onClick={() => { setQuoted(p); compose(draft); }}><Repeat2/></button>
       <button title="Check with Grok" onClick={()=>{setClaim(('Check this claim against reliable sources. '+(p.title||'')+' '+text).slice(0,3000));go('Grok')}}><Sparkles/> Ask Grok</button>
       <button title={marked?'Remove bookmark':'Bookmark article'} aria-pressed={marked} disabled={!bookmarksReady} onClick={()=>toggle(p).catch(e=>setError(e.message))}><Bookmark fill={marked?'currentColor':'none'}/></button>
       <button title="Copy link or post text" onClick={async()=>{try{await navigator.clipboard.writeText(text);notify('Copied')}catch{notify('Copy unavailable')}setTimeout(()=>notify(''),2000)}}><Share/></button>
@@ -238,7 +246,7 @@ function Workspace({ user, onUpdate, onLogout }) {
   {quoted && <><QuotePreview post={quoted}/><button type="button" onClick={()=>setQuoted(null)}>Remove quote</button></>}
   <ImagePicker files={files} onChange={setFiles} disabled={pending==='post'}/>
   {emoji&&<div>{['📰','👀','🔥','👏','💡','🌍','❤️','🙌'].map(s=><button type="button" key={s} onClick={()=>{if(draft.length+s.length<=1000)setDraft(draft+s);showEmoji(false)}}>{s}</button>)}</div>}
-  <div className="tools"><button type="button" title="Emoji" onClick={()=>showEmoji(!emoji)}><Smile/></button><button type="button" title="Add hashtag" onClick={()=>compose((draft+' #').slice(0,1000))}><Hash/></button><button type="button" title="Check draft with Grok" onClick={()=>{setClaim(draft);go('Grok')}}><Sparkles/></button><small>{draft.length||''}</small><button className="primary" disabled={(!draft.trim()&&!files.length)||pending==='post'}>Post</button></div></div></form>}
+  <div className="tools"><button type="button" title="Emoji" onClick={()=>showEmoji(!emoji)}><Smile/></button><button type="button" title="Add hashtag" onClick={()=>compose((draft+' #').slice(0,1000))}><Hash/></button><button type="button" title="Check draft with Grok" onClick={()=>{setClaim(draft);go('Grok')}}><Sparkles/></button><small>{draft.length||''}</small><button className="primary" disabled={(!draft.trim()&&!files.length&&!quoted)||pending==='post'}>Post</button></div></div></form>}
   {tab==='Search' && searchTerm?<SearchResults key={searchTerm} term={searchTerm} revision={revision} story={story}/>:tab==='Search'?<SearchBox/>:tab==='Notifications'?<Inbox revision={revision+alertRevision} refresh={()=>setAlertRevision(n=>n+1)}/>:tab==='Preferences'?<Preferences revision={revision} changed={refresh}/>:postId?<Thread key={postId} id={postId} revision={revision} refresh={refresh} renderPost={memberPost}/>:tab==='Grok'?<Grok initialClaim={claim}/>:tab==='Explore'?<div className="panel">{search}<Trends revision={revision}/><h2>People and channels</h2>{suggestions.map(person)}{follows.filter(f=>f.kind==='channel'&&!publishers.some(([id])=>id===f.target)).map(f=>person(['channel',f.target,f.target,f.target]))}{topicsList}</div>:<>
   {profileError && <p role="alert">{profileError}</p>}
   {profileData && tab === 'Profile' && <section className="profile">
