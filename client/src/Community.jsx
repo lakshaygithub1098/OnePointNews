@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { api } from './api';
+import Appearance from './Appearance';
 
 export function SearchBox({ initial = '' }) {
   const [value,setValue] = useState(initial);
@@ -91,7 +92,7 @@ export function Preferences({revision,changed}) {
     try{await api('/social/restrictions',{kind:row.kind,target:row.target.id,enabled:false});setProblem('');changed();}
     catch(e){setProblem(e.message);}
   }
-  return <section className="panel"><h2>Blocked and muted accounts</h2>{(error||problem) && <p role="alert">{error||problem}</p>}
+  return <section className="panel"><div className="preferences-appearance"><h2>Display</h2><p>Choose how One Point News looks on this device.</p><Appearance/></div><h2>Blocked and muted accounts</h2>{(error||problem) && <p role="alert">{error||problem}</p>}
     {data?.items.map(row=><div className="row" key={row.kind+row.target.id}><div><strong>{row.target.name}</strong><small>@{row.target.handle}</small></div>
       <button onClick={()=>undo(row)}>{row.kind==='block'?'Unblock':'Unmute'}</button></div>)}
     {data && !data.items.length && <p>No blocked or muted accounts.</p>}</section>;

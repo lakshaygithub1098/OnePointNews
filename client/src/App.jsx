@@ -236,12 +236,11 @@ function Workspace({ user, onUpdate, onLogout }) {
   return <div className="shell">
   {menu&&<button aria-label="Close menu" className="shade" onClick={()=>showMenu(false)}/>}
   <aside className={'left '+(menu?'open':'')}><Brand/><nav>{links}</nav><button className="primary" onClick={()=>compose()}>Post</button>
-  <Appearance/>
   <div className="account row">{avatar(user.name,user)}<div><strong>{profileLink("person", user.handle, user.name)}</strong><small>@{user.handle}</small></div><button title="Sign out" onClick={async()=>{try{await api('/auth/logout',{});onLogout()}catch(e){setError(e.message)}}}><LogOut/></button></div></aside>
   <main><div className="mobile"><button aria-label="Account menu" onClick={()=>showMenu(true)}>{avatar(user.name,user)}</button><Brand/><button aria-label="Grok" onClick={()=>go('Grok')}><Sparkles/></button></div>
   {home?<div className="tabs">{['For you','Following',...topics].map(t=><button key={t} className={(category==='all'?tab===t:category===t.toLowerCase())?'active':''} onClick={()=>topics.includes(t)?go('Home',t.toLowerCase()):go(t)}>{t}</button>)}</div>:<header><button aria-label="Home" onClick={()=>go('Home')}><ArrowLeft/></button><h2>{(tab === 'Profile' && profileData?.profile.name) || tab}</h2></header>}
   {error&&<p role="alert">{error}</p>}
-  {home&&<form className="composer" onSubmit={publish}>{avatar(user.name,user)}<div className="body"><textarea aria-label="Post" id="post" rows={2} maxLength={1000} placeholder="What’s happening?!" value={draft} onChange={e=>setDraft(e.target.value)}/>
+  {home&&<form className="composer" onSubmit={publish}>{avatar(user.name,user)}<div className="body"><textarea aria-label="Post" id="post" rows={2} maxLength={1000} placeholder="What’s happening?!" value={draft} onChange={e=>{setDraft(e.target.value);e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px';}}/>
   <TokenSuggestions text={draft} onChoose={setDraft}/>
   {quoted && <><QuotePreview post={quoted}/><button type="button" onClick={()=>setQuoted(null)}>Remove quote</button></>}
   <ImagePicker files={files} onChange={setFiles} disabled={pending==='post'}/>
