@@ -79,6 +79,7 @@ function Workspace({ user, onUpdate, onLogout }) {
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState([]);
   const [quoted, setQuoted] = useState(null);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [claim, setClaim] = useState('');
   const [followsReady, setFollowsReady] = useState(false);
   useEffect(()=>{
@@ -162,7 +163,7 @@ function Workspace({ user, onUpdate, onLogout }) {
         article,
         images: await encodeImages(files),
       });
-      setDraft(''); setQuoted(null); setFiles([]); setError(''); go('Home'); setRevision(v => v + 1);
+      setDraft(''); setQuoted(null); setFiles([]); setError(''); setComposerOpen(false); go('Home'); setRevision(v => v + 1);
     }
     catch (err) { setError(err.message); } finally { setPending(''); }
   }
@@ -182,7 +183,7 @@ function Workspace({ user, onUpdate, onLogout }) {
     showMenu(false);notify('');setError('');window.scrollTo(0,0)
   }
   function compose(text=draft){
-    setDraft(text);go('Home')
+    setDraft(text);setComposerOpen(true);go('Home')
     requestAnimationFrame(()=>document.getElementById('post')?.focus())
   }
   const avatar=(name,person)=>person?.avatarVersion?<img className="avatar avatar-photo" alt="" src={'/api/social/people/'+person.handle+'/media/avatar?v='+person.avatarVersion}/>:<span className="avatar" style={{background:['#45ffca','#feffac','#ffb6d9','#d67bff'][name.charCodeAt(0)%4]}}>{name[0].toUpperCase()}</span>
@@ -240,12 +241,12 @@ function Workspace({ user, onUpdate, onLogout }) {
   <main><div className="mobile"><button aria-label="Account menu" onClick={()=>showMenu(true)}>{avatar(user.name,user)}</button><Brand/><button aria-label="Grok" onClick={()=>go('Grok')}><Sparkles/></button></div>
   {home?<div className="tabs">{['For you','Following',...topics].map(t=><button key={t} className={(category==='all'?tab===t:category===t.toLowerCase())?'active':''} onClick={()=>topics.includes(t)?go('Home',t.toLowerCase()):go(t)}>{t}</button>)}</div>:<header><button aria-label="Home" onClick={()=>go('Home')}><ArrowLeft/></button><h2>{(tab === 'Profile' && profileData?.profile.name) || tab}</h2></header>}
   {error&&<p role="alert">{error}</p>}
-  {home&&<form className="composer" onSubmit={publish}>{avatar(user.name,user)}<div className="body"><textarea aria-label="Post" id="post" rows={2} maxLength={1000} placeholder="What’s happening?!" value={draft} onChange={e=>{setDraft(e.target.value);e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px';}}/>
+  {home&&<>{composerOpen&&<button className="composer-shade" aria-label="Close composer" onClick={()=>setComposerOpen(false)}/>}<form className={'composer '+(composerOpen?'composer-modal':'')} onSubmit={publish}>{composerOpen&&<div className="composer-head"><button type="button" aria-label="Close composer" onClick={()=>setComposerOpen(false)}>×</button><strong>Drafts</strong></div>}{avatar(user.name,user)}<div className="body"><textarea aria-label="Post" id="post" rows={2} maxLength={1000} placeholder="What’s happening?!" value={draft} onChange={e=>{setDraft(e.target.value);e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px';}}/>
   <TokenSuggestions text={draft} onChoose={setDraft}/>
   {quoted && <><QuotePreview post={quoted}/><button type="button" onClick={()=>setQuoted(null)}>Remove quote</button></>}
   <ImagePicker files={files} onChange={setFiles} disabled={pending==='post'}/>
   {emoji&&<div>{['📰','👀','🔥','👏','💡','🌍','❤️','🙌'].map(s=><button type="button" key={s} onClick={()=>{if(draft.length+s.length<=1000)setDraft(draft+s);showEmoji(false)}}>{s}</button>)}</div>}
-  <div className="tools"><button type="button" title="Emoji" onClick={()=>showEmoji(!emoji)}><Smile/></button><button type="button" title="Add hashtag" onClick={()=>compose((draft+' #').slice(0,1000))}><Hash/></button><button type="button" title="Check draft with Grok" onClick={()=>{setClaim(draft);go('Grok')}}><Sparkles/></button><small>{draft.length||''}</small><button className="primary" disabled={(!draft.trim()&&!files.length&&!quoted)||pending==='post'}>Post</button></div></div></form>}
+  <div className="tools"><button type="button" title="Emoji" onClick={()=>showEmoji(!emoji)}><Smile/></button><button type="button" title="Add hashtag" onClick={()=>compose((draft+' #').slice(0,1000))}><Hash/></button><button type="button" title="Check draft with Grok" onClick={()=>{setClaim(draft);go('Grok')}}><Sparkles/></button><small>{draft.length||''}</small><button className="primary" disabled={(!draft.trim()&&!files.length&&!quoted)||pending==='post'}>Post</button></div></div></form></>}
   {tab==='Search' && searchTerm?<SearchResults key={searchTerm} term={searchTerm} revision={revision} story={story}/>:tab==='Search'?<SearchBox/>:tab==='Notifications'?<Inbox revision={revision+alertRevision} refresh={()=>setAlertRevision(n=>n+1)}/>:tab==='Preferences'?<Preferences revision={revision} changed={refresh}/>:postId?<Thread key={postId} id={postId} revision={revision} refresh={refresh} renderPost={memberPost}/>:tab==='Grok'?<Grok initialClaim={claim}/>:tab==='Explore'?<div className="panel">{search}<Trends revision={revision}/><h2>People and channels</h2>{suggestions.map(person)}{follows.filter(f=>f.kind==='channel'&&!publishers.some(([id])=>id===f.target)).map(f=>person(['channel',f.target,f.target,f.target]))}{topicsList}</div>:<>
   {profileError && <p role="alert">{profileError}</p>}
   {profileData && tab === 'Profile' && <section className="profile">
