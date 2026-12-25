@@ -8,6 +8,9 @@ export const Post = mongoose.model('Post', new Schema({
   text: { type: String, maxlength: 1000, default: '' },
   parent: id,
   quote: id,
+  quotedArticle: new Schema({
+    url: String, title: String, source: String, channel: String, img: String,
+  }, { _id: false }),
   repost: id,
   deleted: Boolean,
   images: [{ _id: false, alt: String, width: Number, height: Number }],

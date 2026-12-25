@@ -5,12 +5,34 @@ import TokenSuggestions from './TokenSuggestions';
 import { AccountActions } from './Community';
 import { api } from './api';
 
+export function ArticlePreview({ article }) {
+  return <a className="quoted article-preview" href={article.url} target="_blank" rel="noreferrer">
+    <div className="quote-copy">
+      <small>{article.source || article.channel} · Article</small>
+      <strong>{article.title}</strong>
+    </div>
+    {article.img && <img className="quote-image" src={article.img} alt="" loading="lazy"
+      referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }}/>}
+  </a>;
+}
+
 export function QuotePreview({ post }) {
+  if (post?.url) return <ArticlePreview article={post}/>;
   if (!post) return <div className="quoted"><small>Quoted post unavailable</small></div>;
-  return <Link className="quoted" to={'/posts/' + post._id}>
-    <strong>{post.author?.name}</strong> <small>@{post.author?.handle}</small>
-    <p>{post.text}</p>{post.images?.length > 0 && <img className="quote-image" src={'/api/social/posts/' + post._id + '/images/0'} alt={post.images[0].alt || 'Attached image'}/>}
-  </Link>;
+  return <div className="quoted">
+    <Link className="quote-original" to={'/posts/' + post._id}>
+      <div className="quote-copy">
+        <strong>{post.author?.name}</strong> <small>@{post.author?.handle}</small>
+        {post.text && <p>{post.text}</p>}
+      </div>
+      {post.images?.length > 0 && <div className={'quote-images count-' + post.images.length}>
+        {post.images.map((image, index) => <img key={index} className="quote-image"
+          src={'/api/social/posts/' + post._id + '/images/' + index}
+          alt={image.alt || 'Attached image ' + (index + 1)} loading="lazy"/>)}
+      </div>}
+    </Link>
+    {post.quotedArticle && <ArticlePreview article={post.quotedArticle}/>}
+  </div>;
 }
 
 function PostText({text,path}) {
@@ -57,6 +79,7 @@ export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, 
       return <a href={url} target="_blank" rel="noreferrer" key={i}><img loading="lazy" src={url} alt={img.alt || 'Post image ' + (i + 1)} width={img.width} height={img.height}/></a>;
     })}</div>}
     {post.quote && <QuotePreview post={post.quotedPost}/>}
+    {post.quotedArticle && <ArticlePreview article={post.quotedArticle}/>}
     <footer className="post-actions">
       <Link aria-label={'Replies, ' + post.replies} title="Open conversation" to={path + '#reply'}><MessageCircle/>{post.replies}</Link>
       <button aria-label="Repost" title="Repost" aria-pressed={post.reposted} disabled={busy} onClick={() => react('repost', !post.reposted)}><Repeat2/>{post.reposts}</button>
@@ -64,7 +87,9 @@ export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, 
       <button aria-label="Quote post" title="Quote post" onClick={() => quote(post)}><Quote/></button>
       <button aria-label="Bookmark post" title="Bookmark post" aria-pressed={marked} disabled={busy} onClick={() => write(() => bookmark(post))}><Bookmark fill={marked?'currentColor':'none'}/></button>
       <button aria-label="Copy post link" title="Copy post link" onClick={share}><Share/></button>
-      <button aria-label="Check with Grok" title="Check with Grok" onClick={() => check(post.text)}><Sparkles/></button>
+      <button aria-label="Check with Grok" title="Check with Grok" onClick={() => check(
+        post.quotedArticle ? [post.text, post.quotedArticle.title, post.quotedArticle.url].filter(Boolean).join('\n').slice(0, 3000) : post.text
+      )}><Sparkles/></button>
       {author._id === user.id && <button aria-label="Delete post" title="Delete post" disabled={busy} onClick={() => {
         if (window.confirm('Delete this post and its images? Replies will remain in the conversation.')) write(() => api('/social' + path + '/delete', {}));
       }}><Trash2/></button>}

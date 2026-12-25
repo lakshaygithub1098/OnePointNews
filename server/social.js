@@ -57,13 +57,27 @@ router.get('/posts', async (req, res) => {
 });
 
 router.post('/posts', express.json({ limit: '3900kb' }), async (req, res) => {
-  const { text = '', parent, quote, images } = req.body || {};
-  if (typeof text !== 'string' || text.length > 1000 || (!text.trim() && !images?.length))
-    fail(400, 'Add text or an image. Posts can contain up to 1,000 characters.');
-  if (parent && quote) fail(400, 'Choose a reply or a quote.');
+  const { text = '', parent, quote, article, images } = req.body || {};
+  if (typeof text !== 'string' || text.length > 1000)
+    fail(400, 'Posts can contain up to 1,000 characters.');
+  if ([parent, quote, article].filter(Boolean).length > 1)
+    fail(400, 'Choose one post or article to reply to or quote.');
+  let quotedArticle;
+  if (article != null) {
+    const { url, title, source = '', img = '' } = article;
+    if (typeof title !== 'string' || typeof source !== 'string' ||
+        typeof url !== 'string' || url.length > 4000 || typeof img !== 'string' || img.length > 4000) {
+      fail(400, 'Invalid article preview.');
+    }
+    quotedArticle = normalize({ url, title, source, img });
+    if (!quotedArticle?.title.trim() || (img && !quotedArticle.img))
+      fail(400, 'Invalid article preview.');
+  }
+  if (!text.trim() && !quote && !quotedArticle && !images?.length)
+    fail(400, 'Add text, an image, or a quote.');
   if (parent || quote) await activePost(parent || quote, req.visibility.blocked);
   const media = await readImages(images);
-  const post = await Post.create({ author: req.user._id, text: text.trim(), parent, quote, ...media });
+  const post = await Post.create({ author: req.user._id, text: text.trim(), parent, quote, quotedArticle, ...media });
   const result = post.toObject();
   delete result.mediaBytes;
   res.status(201).json({ post: result });
@@ -103,7 +117,7 @@ router.post('/posts/:id/reaction', async (req, res) => {
 router.post('/posts/:id/delete', async (req, res) => {
   if (!mongoose.isObjectIdOrHexString(req.params.id)) fail(404, 'Post unavailable.');
   const result = await Post.updateOne({ _id: req.params.id, author: req.user._id, repost: null }, {
-    $set: { deleted: true, text: '', images: [] }, $unset: { mediaBytes: 1, quote: 1 },
+    $set: { deleted: true, text: '', images: [] }, $unset: { mediaBytes: 1, quote: 1, quotedArticle: 1 },
   });
   if (!result.matchedCount) fail(404, 'Post unavailable.');
   res.json({ ok: true });
