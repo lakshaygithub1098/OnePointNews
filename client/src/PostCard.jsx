@@ -51,6 +51,7 @@ function PostText({text,path}) {
 
 export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, check, refresh, report, toast, moderate }) {
   const [busy, setBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const path = '/posts/' + post._id;
   const author = post.author;
   async function write(action) {
@@ -86,7 +87,7 @@ export function PostCard({ post, user, avatar, follow, marked, bookmark, quote, 
       <button aria-label="Like" title="Like" aria-pressed={post.liked} disabled={busy} onClick={() => react('like', !post.liked)}><Heart fill={post.liked?'currentColor':'none'}/>{post.likes}</button>
       <button aria-label="Quote post" title="Quote post" onClick={() => quote(post)}><Quote/></button>
       <button aria-label="Bookmark post" title="Bookmark post" aria-pressed={marked} disabled={busy} onClick={() => write(() => bookmark(post))}><Bookmark fill={marked?'currentColor':'none'}/></button>
-      <button aria-label="Copy post link" title="Copy post link" onClick={share}><Share/></button>
+      <span className="share-wrap"><button aria-label="Share post" title="Share post" onClick={()=>setShareOpen(value=>!value)}><Share/></button>{shareOpen&&<div className="share-menu"><button onClick={()=>{setShareOpen(false);toast('Chat sharing is coming soon')}}>◌ <span>Send via Chat</span></button><button onClick={()=>{share();setShareOpen(false)}}>↗ <span>Copy link</span></button><button onClick={()=>{share();setShareOpen(false)}}>↥ <span>Share post via…</span></button></div>}</span>
       <button aria-label="Check with Grok" title="Check with Grok" onClick={() => check(
         post.quotedArticle ? [post.text, post.quotedArticle.title, post.quotedArticle.url].filter(Boolean).join('\n').slice(0, 3000) : post.text
       )}><Sparkles/></button>
